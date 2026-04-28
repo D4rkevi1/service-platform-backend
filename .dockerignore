@@ -1,0 +1,11 @@
+.env
+.git
+.pytest_cache
+.coverage
+htmlcov
+logs
+uploads
+venv
+__pycache__
+*.pyc
+bandit-report.json
