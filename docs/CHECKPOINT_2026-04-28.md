@@ -162,6 +162,13 @@ Pendiente:
 - `app/modules/organizations/config` quedo en 100% de cobertura.
 - Cobertura global subio a 85%.
 - Validacion actual: `pytest -q` con 55 passed, `flake8` OK y `bandit` 0 hallazgos.
+- Se agrego soporte de rate limit con Redis configurable por `RATE_LIMIT_BACKEND=redis`.
+- Docker Compose ahora incluye servicio `redis` y healthcheck.
+- Se agrego fallback a memoria si Redis no esta disponible.
+- Se agregaron logs estructurados JSON con `LOG_FORMAT=json`.
+- Se documentaron flujos operativos de Redis, logs y variables de entorno.
+- Se agregaron pruebas para logs estructurados y rate limit con fallback.
+- Validacion actual: `pytest -q` con 59 passed, cobertura 84%, `flake8` OK y `bandit` 0 hallazgos.
 
 ## Ranking actual
 

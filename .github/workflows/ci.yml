@@ -51,6 +51,10 @@ jobs:
       MICROSOFT_CLIENT_ID: ""
       MICROSOFT_CLIENT_SECRET: ""
       MICROSOFT_TENANT_ID: common
+      REDIS_URL: ""
+      RATE_LIMIT_BACKEND: memory
+      LOG_FORMAT: text
+      LOG_LEVEL: INFO
 
     steps:
       - name: Checkout code

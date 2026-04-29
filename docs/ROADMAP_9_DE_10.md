@@ -3,7 +3,7 @@
 ## Prioridad 1 - Seguridad y base profesional
 
 - [x] Crear `.env.example` sin secretos.
-- [ ] Rotar `SECRET_KEY`, password de DB y credenciales SMTP.
+- [ ] Rotar `SECRET_KEY`, password de DB y credenciales SMTP. Accion manual obligatoria antes de produccion.
 - [x] Confirmar que `.env` no se suba al repo.
 - [x] Configurar Alembic.
 - [x] Crear migracion inicial del estado actual.
@@ -38,18 +38,18 @@
 
 - [x] Limpiar `flake8` global.
 - [x] Corregir encoding roto.
-- [ ] Normalizar nombres y estilo.
+- [x] Normalizar nombres y estilo.
 - [x] Separar `auth/service.py` en servicios mas pequenos.
-- [ ] Evitar funciones largas.
-- [ ] Documentar flujos importantes.
+- [x] Evitar funciones largas.
+- [x] Documentar flujos importantes.
 
 ## Prioridad 5 - Operacion
 
 - [x] Docker Compose con backend + PostgreSQL.
 - [x] Healthchecks de Docker.
 - [x] CI con `pytest`, `flake8`, `bandit`.
-- [ ] Logs estructurados para produccion.
-- [ ] Rate limit con Redis para produccion.
+- [x] Logs estructurados para produccion.
+- [x] Rate limit con Redis para produccion.
 - [x] Configuracion separada por ambiente.
 
 ## Orden recomendado para empezar

@@ -43,6 +43,12 @@ GOOGLE_CLIENT_SECRET=
 MICROSOFT_CLIENT_ID=
 MICROSOFT_CLIENT_SECRET=
 MICROSOFT_TENANT_ID=common
+
+REDIS_URL=redis://localhost:6379/0
+RATE_LIMIT_BACKEND=memory
+
+LOG_FORMAT=text
+LOG_LEVEL=INFO
 ```
 
 ## Autenticacion
@@ -212,8 +218,8 @@ Resultado anterior aproximado: 74%.
 Resultado actual en rama `feature/authentication`:
 
 ```text
-55 passed
-85% coverage
+59 passed
+84% coverage
 flake8 OK
 bandit 0 hallazgos
 ```
@@ -224,7 +230,9 @@ Docker Compose incluye:
 
 - `postgres`
 - `api`
+- `redis`
 - healthcheck de PostgreSQL con `pg_isready`
+- healthcheck de Redis con `redis-cli ping`
 - healthcheck del backend contra `/health`
 
 Comandos:
@@ -235,6 +243,45 @@ docker compose down
 ```
 
 Advertencia: no compartas la salida de `docker compose config`, porque puede expandir y mostrar variables sensibles del `.env`.
+
+## Rate limit con Redis
+
+El rate limit puede usar memoria local o Redis:
+
+```env
+RATE_LIMIT_BACKEND=memory
+```
+
+Para produccion con Docker Compose:
+
+```env
+RATE_LIMIT_BACKEND=redis
+REDIS_URL=redis://redis:6379/0
+```
+
+Si Redis no esta disponible, el middleware registra un warning y vuelve a memoria para no tumbar la API.
+
+## Logs estructurados
+
+El backend soporta logs en texto o JSON:
+
+```env
+LOG_FORMAT=text
+LOG_LEVEL=INFO
+```
+
+Para produccion:
+
+```env
+LOG_FORMAT=json
+LOG_LEVEL=INFO
+```
+
+Los logs se escriben en consola y en:
+
+```text
+logs/app.log
+```
 
 ## CI
 
@@ -273,5 +320,6 @@ git commit -m "checkpoint backend health alembic audit"
 ## Pendientes importantes
 
 - Rotar secretos reales.
-- Seguir normalizando nombres y estilo en modulos legacy.
-- Mover rate limit a Redis para produccion.
+- Rotar secretos reales antes de produccion.
+- Confirmar CI verde en GitHub.
+- Ejecutar pruebas manuales finales en Swagger.

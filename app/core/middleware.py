@@ -14,6 +14,11 @@ from app.core.settings import settings
 from app.core.utils import get_client_ip
 from app.modules.auditoria import service as audit_service
 
+try:
+    import redis
+except ImportError:
+    redis = None
+
 
 logger = logging.getLogger("plataforma_servicios")
 
@@ -34,6 +39,28 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             ("DELETE", "/api/v1/users/"): (10, 60),
         }
         self.default_limit = (60, 60)
+        self.redis_client = self._build_redis_client()
+
+    def _build_redis_client(self):
+        if settings.RATE_LIMIT_BACKEND.lower() != "redis":
+            return None
+
+        if not settings.REDIS_URL:
+            logger.warning("RATE_LIMIT_REDIS_DISABLED | reason=missing_redis_url")
+            return None
+
+        if redis is None:
+            logger.warning("RATE_LIMIT_REDIS_DISABLED | reason=redis_package_missing")
+            return None
+
+        try:
+            client = redis.from_url(settings.REDIS_URL, decode_responses=True)
+            client.ping()
+            logger.info("RATE_LIMIT_REDIS_ENABLED")
+            return client
+        except Exception as exc:
+            logger.warning("RATE_LIMIT_REDIS_DISABLED | error=%s", str(exc))
+            return None
 
     def _obtener_limite(self, method: str, path: str):
         exact = self.route_limits.get((method, path))
@@ -49,13 +76,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
         return self.default_limit
 
-    async def dispatch(self, request: Request, call_next):
-        ip_cliente = get_client_ip(request)
-        method = request.method
-        path = request.url.path
-
-        max_requests, window_seconds = self._obtener_limite(method, path)
-        key = f"{ip_cliente}:{method}:{path}"
+    def _is_request_allowed_in_memory(self, key, max_requests, window_seconds):
         now = time.time()
         request_queue = self.requests[key]
 
@@ -63,6 +84,52 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             request_queue.popleft()
 
         if len(request_queue) >= max_requests:
+            return False
+
+        request_queue.append(now)
+        return True
+
+    def _is_request_allowed_in_redis(self, key, max_requests, window_seconds):
+        redis_key = f"rate_limit:{key}"
+
+        try:
+            current_count = self.redis_client.incr(redis_key)
+
+            if current_count == 1:
+                self.redis_client.expire(redis_key, window_seconds)
+
+            return current_count <= max_requests
+        except Exception as exc:
+            logger.warning("RATE_LIMIT_REDIS_FALLBACK | error=%s", str(exc))
+            self.redis_client = None
+            return self._is_request_allowed_in_memory(
+                key,
+                max_requests,
+                window_seconds,
+            )
+
+    async def dispatch(self, request: Request, call_next):
+        ip_cliente = get_client_ip(request)
+        method = request.method
+        path = request.url.path
+
+        max_requests, window_seconds = self._obtener_limite(method, path)
+        key = f"{ip_cliente}:{method}:{path}"
+
+        if self.redis_client:
+            allowed = self._is_request_allowed_in_redis(
+                key,
+                max_requests,
+                window_seconds,
+            )
+        else:
+            allowed = self._is_request_allowed_in_memory(
+                key,
+                max_requests,
+                window_seconds,
+            )
+
+        if not allowed:
             logger.warning(
                 f"RATE_LIMIT_BLOCK | ip={ip_cliente} | method={method} | path={path}"
             )
@@ -78,8 +145,6 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                     ),
                 },
             )
-
-        request_queue.append(now)
 
         return await call_next(request)
 
