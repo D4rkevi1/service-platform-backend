@@ -20,6 +20,9 @@
 - [x] Agregar tests para organizaciones: get, update, duplicado y errores.
 - [x] Agregar tests para OAuth: provider no soportado, state invalido, code invalido.
 - [x] Agregar tests para auditoria y notificaciones.
+- [x] Agregar tests adicionales para usuarios: duplicados, update, recovery y reset exitoso.
+- [x] Agregar tests para membresias de organizacion: alta, duplicado, baja, listado y errores.
+- [x] Agregar tests para configuracion de organizacion y politicas de sesion.
 
 ## Prioridad 3 - Autorizacion y auth avanzada
 
@@ -28,15 +31,15 @@
 - [x] Definir permisos por endpoint.
 - [x] Mejorar OAuth con PKCE.
 - [x] Validar perfiles OAuth con mas rigor.
-- [ ] Revisar politica de sesiones por organizacion.
+- [x] Revisar politica de sesiones por organizacion.
 - [x] Agregar limpieza de tokens expirados.
 
 ## Prioridad 4 - Calidad de codigo
 
 - [x] Limpiar `flake8` global.
-- [ ] Corregir encoding roto.
+- [x] Corregir encoding roto.
 - [ ] Normalizar nombres y estilo.
-- [ ] Separar `auth/service.py` en servicios mas pequenos.
+- [x] Separar `auth/service.py` en servicios mas pequenos.
 - [ ] Evitar funciones largas.
 - [ ] Documentar flujos importantes.
 

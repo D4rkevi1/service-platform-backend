@@ -26,7 +26,7 @@ def update_session_config(db, organization_id: int, data):
 
     update_data = data.model_dump(exclude_unset=True)
 
-    # ðŸ”¥ validaciÃ³n
+    # Validacion
     if update_data.get("session_mode") == "LIMITED":
         if not update_data.get("max_sessions"):
             raise HTTPException(

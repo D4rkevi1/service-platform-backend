@@ -1,31 +1,28 @@
+import logging
 import time
 import uuid
-import logging
-import jwt
-
-from fastapi import Request
 from collections import defaultdict, deque
+
+import jwt
+from fastapi import Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
-from app.core.public_routes import PUBLIC_ROUTES, PUBLIC_PREFIXES
-from app.core.settings import settings
+
 from app.core.database import SessionLocal
+from app.core.public_routes import PUBLIC_PREFIXES, PUBLIC_ROUTES
+from app.core.settings import settings
 from app.core.utils import get_client_ip
 from app.modules.auditoria import service as audit_service
 
+
 logger = logging.getLogger("plataforma_servicios")
 
-
-# ==============================
-# 🚦 RATE LIMIT
-# ==============================
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     def __init__(self, app):
         super().__init__(app)
 
         self.requests = defaultdict(deque)
-
         self.route_limits = {
             ("POST", "/api/v1/auth/login"): (5, 60),
             ("POST", "/api/v1/auth/refresh"): (10, 60),
@@ -36,7 +33,6 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             ("PUT", "/api/v1/users/"): (20, 60),
             ("DELETE", "/api/v1/users/"): (10, 60),
         }
-
         self.default_limit = (60, 60)
 
     def _obtener_limite(self, method: str, path: str):
@@ -55,14 +51,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         ip_cliente = get_client_ip(request)
-
         method = request.method
         path = request.url.path
 
         max_requests, window_seconds = self._obtener_limite(method, path)
-
         key = f"{ip_cliente}:{method}:{path}"
-
         now = time.time()
         request_queue = self.requests[key]
 
@@ -79,7 +72,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 content={
                     "success": False,
                     "status_code": 429,
-                    "message": "Demasiadas solicitudes. Intenta nuevamente en unos segundos.",
+                    "message": (
+                        "Demasiadas solicitudes. Intenta nuevamente "
+                        "en unos segundos."
+                    ),
                 },
             )
 
@@ -88,39 +84,23 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         return await call_next(request)
 
 
-# ==============================
-# 🔐 AUTH (JWT)
-# ==============================
-
 class AuthMiddleware(BaseHTTPMiddleware):
-
     async def dispatch(self, request: Request, call_next):
-
         path = request.url.path
         method = request.method
 
-        # ==============================
-        # 🔓 RUTAS PÚBLICAS
-        # ==============================
-
-        # exact match (más seguro)
         if (method, path) in PUBLIC_ROUTES:
             return await call_next(request)
 
-        # prefix match (docs, swagger)
         if any(path.startswith(p) for p in PUBLIC_PREFIXES):
             return await call_next(request)
-
-        # ==============================
-        # 🔐 VALIDACIÓN TOKEN
-        # ==============================
 
         auth_header = request.headers.get("Authorization")
 
         if not auth_header or not auth_header.startswith("Bearer "):
             return JSONResponse(
                 status_code=401,
-                content={"detail": "Token requerido"}
+                content={"detail": "Token requerido"},
             )
 
         token = auth_header.split(" ")[1]
@@ -129,40 +109,34 @@ class AuthMiddleware(BaseHTTPMiddleware):
             payload = jwt.decode(
                 token,
                 settings.SECRET_KEY,
-                algorithms=["HS256"]
+                algorithms=["HS256"],
             )
 
-            # 🔥 validar tipo de token
             if payload.get("type") != "access":
                 raise jwt.InvalidTokenError("Invalid token type")
 
             user_id = payload.get("sub")
-            org_id = payload.get("org")  # 🔥 multi-tenant
+            org_id = payload.get("org")
 
             if not user_id:
                 raise jwt.InvalidTokenError("Invalid token payload")
 
-            # 🔥 inyectar contexto
             request.state.usuario_id = int(user_id)
-            request.state.organization_id = org_id  # puede ser None
+            request.state.organization_id = org_id
 
         except jwt.ExpiredSignatureError:
             return JSONResponse(
                 status_code=401,
-                content={"detail": "Token expirado"}
+                content={"detail": "Token expirado"},
             )
 
         except jwt.InvalidTokenError:
             return JSONResponse(
                 status_code=401,
-                content={"detail": "Token inválido"}
+                content={"detail": "Token invalido"},
             )
 
         return await call_next(request)
-
-# ==============================
-# 🧾 AUDITORÍA
-# ==============================
 
 
 class AuditMiddleware(BaseHTTPMiddleware):
@@ -171,20 +145,19 @@ class AuditMiddleware(BaseHTTPMiddleware):
 
         request_id = str(uuid.uuid4())
         request.state.request_id = request_id
-
         ip_cliente = get_client_ip(request)
 
         try:
             response = await call_next(request)
             status_code = response.status_code
 
-        except Exception as e:
+        except Exception as exc:
             status_code = 500
 
             logger.exception(
                 f"{request.method} {request.url.path} | "
                 f"status=500 | request_id={request_id} | "
-                f"ip={ip_cliente} | error={str(e)}"
+                f"ip={ip_cliente} | error={str(exc)}"
             )
 
             db = SessionLocal()
@@ -196,7 +169,7 @@ class AuditMiddleware(BaseHTTPMiddleware):
                     accion=f"{request.method} {request.url.path}",
                     entidad_id=None,
                     usuario_id=None,
-                    detalle=f"ERROR: {str(e)}",
+                    detalle=f"ERROR: {str(exc)}",
                     ip_address=ip_cliente,
                     request_id=request_id,
                 )
@@ -206,7 +179,6 @@ class AuditMiddleware(BaseHTTPMiddleware):
             raise
 
         usuario_id = getattr(request.state, "usuario_id", None)
-
         duracion_ms = round((time.perf_counter() - inicio) * 1000, 2)
 
         logger.info(

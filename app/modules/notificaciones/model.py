@@ -28,7 +28,7 @@ class NotificationTemplate(Base):
 
     activo = Column(Boolean, default=True)
 
-    # ðŸ”¥ auditorÃ­a bÃ¡sica
+    # Auditoria basica
     created_by = Column(String(100), nullable=True)
 
     date_created = Column(

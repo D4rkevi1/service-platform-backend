@@ -9,11 +9,11 @@ async def send_email(
     html_body: str,
     files=None,
     ip_address: str | None = None,
-    request_id: str | None = None
+    request_id: str | None = None,
 ):
     attachments = []
 
-    # 📎 procesar archivos (si existen)
+    # Process attachments when present.
     if files:
         for file in files:
             content = await file.read()
@@ -21,19 +21,19 @@ async def send_email(
             attachments.append({
                 "filename": file.filename,
                 "content": content,
-                "content_type": file.content_type
+                "content_type": file.content_type,
             })
 
-    # 📧 enviar correos
+    # Send email to each recipient.
     for email in recipients:
         email_service.send_email(
             email,
             subject,
             html_body,
-            attachments
+            attachments,
         )
 
-    # 🧾 auditoría
+    # Audit notification delivery.
     audit_service.registrar_auditoria(
         db,
         modulo="notifications",
@@ -42,9 +42,9 @@ async def send_email(
         usuario_id=None,
         detalle=f"Email sent to {recipients}",
         ip_address=ip_address,
-        request_id=request_id
+        request_id=request_id,
     )
 
     return {
-        "message": "Emails sent successfully"
+        "message": "Emails sent successfully",
     }

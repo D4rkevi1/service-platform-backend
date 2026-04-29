@@ -63,6 +63,24 @@ Swagger envia:
 Authorization: Bearer <access_token>
 ```
 
+El refresh token rota de forma segura:
+
+- Marca el refresh token anterior como usado.
+- Genera un access token nuevo.
+- Genera un refresh token nuevo.
+- Conserva la organizacion primaria real del usuario en el claim `org`.
+- Rechaza refresh si el usuario esta inactivo o no verificado.
+
+La logica de tokens vive en:
+
+- `app/modules/auth/token_service.py`
+
+Ese modulo concentra:
+
+- Hash SHA-256 de tokens persistentes.
+- Creacion de refresh token persistido como hash.
+- Creacion de JWT access token.
+
 ## Roles y permisos
 
 Se agrego una dependencia reusable para permisos por organizacion:
@@ -109,6 +127,19 @@ El flujo OAuth usa PKCE:
 - La URL incluye `code_challenge` y `code_challenge_method=S256`.
 - El frontend debe guardar temporalmente `code_verifier`.
 - En el callback debe enviar `code_verifier` junto con `code` y `state`.
+
+La logica OAuth vive en:
+
+- `app/modules/auth/oauth_service.py`
+
+Ese modulo concentra:
+
+- Providers soportados.
+- Generacion y validacion de `state`.
+- PKCE.
+- Intercambio de `code` por access token del provider.
+- Carga de perfil OAuth.
+- Creacion/verificacion automatica del usuario OAuth.
 
 ## Correos
 
@@ -176,7 +207,16 @@ La cobertura actual se mide con:
 .\venv\Scripts\pytest.exe --cov=app --cov-report=term-missing -q
 ```
 
-Resultado actual aproximado: 74%.
+Resultado anterior aproximado: 74%.
+
+Resultado actual en rama `feature/authentication`:
+
+```text
+55 passed
+85% coverage
+flake8 OK
+bandit 0 hallazgos
+```
 
 ## Docker
 
@@ -233,7 +273,5 @@ git commit -m "checkpoint backend health alembic audit"
 ## Pendientes importantes
 
 - Rotar secretos reales.
-- Corregir textos con encoding roto.
-- Separar `auth/service.py` en servicios mas pequenos.
-- Revisar politica de sesiones por organizacion.
+- Seguir normalizando nombres y estilo en modulos legacy.
 - Mover rate limit a Redis para produccion.

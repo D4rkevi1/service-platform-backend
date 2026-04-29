@@ -12,7 +12,7 @@ def guardar(db, data: dict):
     return token
 
 
-# ðŸ”¥ SOLO PARA CASOS LEGACY (puedes eliminarlo si quieres)
+# Legacy lookup for raw stored tokens.
 def obtener_token_activo(db, token_value: str, tipo: str):
     return (
         db.query(Token)
@@ -26,7 +26,7 @@ def obtener_token_activo(db, token_value: str, tipo: str):
     )
 
 
-# ðŸ” ESTE ES EL QUE IMPORTA (refresh flow)
+# Main lookup used by the refresh flow.
 def get_active_token_by_hash(db, token_hash: str, token_type: str):
     return (
         db.query(Token)
@@ -40,10 +40,10 @@ def get_active_token_by_hash(db, token_hash: str, token_type: str):
     )
 
 
-# ðŸ”¥ ROTACIÃ“N SEGURA (ANTI REPLAY)
+# Safe rotation to prevent replay.
 def marcar_usado(db, token):
     if token.usado:
-        return token  # ya usado, evita doble ejecuciÃ³n
+        return token  # Already used, avoid double execution.
 
     token.usado = True
     token.date_used = now_colombia()
@@ -54,7 +54,7 @@ def marcar_usado(db, token):
     return token
 
 
-# ðŸ”¥ REVOCAR TODOS LOS TOKENS DE UN USUARIO
+# Revoke all active tokens for a user.
 def revoke_active_tokens_for_user(db, user_id: int, token_type: str):
     tokens = (
         db.query(Token)
@@ -75,7 +75,7 @@ def revoke_active_tokens_for_user(db, user_id: int, token_type: str):
     return tokens
 
 
-# ðŸ§  NUEVO (MUY IMPORTANTE)
+# Revoke a token by its hash.
 def revoke_token_by_hash(db, token_hash: str, token_type: str):
     token = (
         db.query(Token)

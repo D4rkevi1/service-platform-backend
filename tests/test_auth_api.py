@@ -1,6 +1,48 @@
 import uuid
 
+import jwt
+
+from app.core.utils import now_colombia
 from app.core.settings import settings
+from app.modules.organization_users.model import OrganizationRole, OrganizationUser
+from app.modules.users import repository as user_repository
+
+
+def _create_organization(client, auth_headers):
+    response = client.post(
+        "/api/v1/organizations/",
+        json={
+            "business_name": f"Auth Org {uuid.uuid4().hex[:8]}",
+            "type_id": 1,
+            "tax_id": f"auth-{uuid.uuid4().hex[:8]}",
+            "admin_email": f"auth_{uuid.uuid4().hex[:8]}@example.com",
+            "phone": "3001234567",
+            "address": "Calle auth",
+        },
+        headers=auth_headers,
+    )
+
+    assert response.status_code in [200, 201]
+    return response.json()
+
+
+def _get_admin_role_id(db_session):
+    role = (
+        db_session.query(OrganizationRole)
+        .filter(OrganizationRole.role == "ADMIN")
+        .first()
+    )
+
+    assert role is not None
+    return role.id
+
+
+def _decode_access_token(access_token):
+    return jwt.decode(
+        access_token,
+        settings.SECRET_KEY,
+        algorithms=["HS256"],
+    )
 
 
 def test_login_invalid_credentials(client):
@@ -57,6 +99,61 @@ def test_refresh_token(client, auth_session):
     assert response.status_code == 200
     assert response.json()["access_token"]
     assert response.json()["refresh_token"]
+
+
+def test_refresh_token_preserves_primary_organization(
+    client,
+    auth_headers,
+    verified_user,
+    db_session,
+):
+    organization = _create_organization(client, auth_headers)
+    membership = OrganizationUser(
+        organization_id=organization["id"],
+        user_id=verified_user["id"],
+        role=_get_admin_role_id(db_session),
+        is_active=True,
+        date_created=now_colombia(),
+        date_modified=now_colombia(),
+    )
+    db_session.add(membership)
+    db_session.commit()
+
+    login_response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": verified_user["email"],
+            "password": verified_user["password"],
+        },
+    )
+    assert login_response.status_code == 200
+    assert _decode_access_token(login_response.json()["access_token"])["org"] == (
+        organization["id"]
+    )
+
+    refresh_response = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": login_response.json()["refresh_token"]},
+    )
+
+    assert refresh_response.status_code == 200
+    assert _decode_access_token(refresh_response.json()["access_token"])["org"] == (
+        organization["id"]
+    )
+
+
+def test_refresh_token_rejects_inactive_user(client, auth_session, db_session):
+    user = user_repository.obtener_por_id(db_session, auth_session["user"]["id"])
+    user.status_id = 2
+    db_session.commit()
+
+    response = client.post(
+        "/api/v1/auth/refresh",
+        json={"refresh_token": auth_session["refresh_token"]},
+    )
+
+    assert response.status_code == 403
+    assert response.json()["message"] == "Account is inactive"
 
 
 def test_logout(client, auth_headers, auth_session):
@@ -150,8 +247,8 @@ def test_google_oauth_callback_creates_user(client, monkeypatch):
             }
         )
 
-    monkeypatch.setattr("app.modules.auth.service.requests.post", fake_post)
-    monkeypatch.setattr("app.modules.auth.service.requests.get", fake_get)
+    monkeypatch.setattr("app.modules.auth.oauth_service.requests.post", fake_post)
+    monkeypatch.setattr("app.modules.auth.oauth_service.requests.get", fake_get)
 
     response = client.post(
         "/api/v1/auth/oauth/google/callback",

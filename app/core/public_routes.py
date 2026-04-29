@@ -1,7 +1,7 @@
 PUBLIC_ROUTES = [
     ("GET", "/health"),
 
-    # 🔐 AUTH
+    # Auth
     ("POST", "/api/v1/auth/login"),
     ("POST", "/api/v1/auth/refresh"),
     ("GET", "/api/v1/auth/oauth/google/url"),
@@ -11,12 +11,13 @@ PUBLIC_ROUTES = [
     ("POST", "/api/v1/auth/oauth/microsoft/callback"),
     ("GET", "/api/v1/auth/oauth/microsoft/callback"),
 
-    # 👤 USERS
-    ("POST", "/api/v1/users/"),  # registro
+    # Users
+    ("POST", "/api/v1/users/"),
 
-    # 🔁 RECOVERY
+    # Recovery
     ("POST", "/api/v1/users/forgot-password"),
     ("POST", "/api/v1/users/reset-password"),
+    ("POST", "/api/v1/users/resend-verification"),
     ("GET", "/api/v1/users/confirm-email"),
 ]
 

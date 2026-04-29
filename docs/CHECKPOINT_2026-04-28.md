@@ -134,9 +134,37 @@ Pendiente:
 - Cobertura actual medida: 76%.
 - `flake8` global sobre `app`, `tests` y `migrations`: OK.
 - `bandit -r app -ll`: 0 hallazgos.
+- Refresh token ya reconstruye la organizacion primaria real del usuario.
+- Refresh token bloquea cuentas inactivas o no verificadas.
+- Validacion en rama `feature/authentication`: `pytest -q` con 36 passed.
+- Cobertura actual medida en rama `feature/authentication`: 77%.
+- Se separo la logica de hash, JWT y refresh token a `app/modules/auth/token_service.py`.
+- Se agregaron pruebas directas para `token_service`.
+- Validacion actual: `pytest -q` con 39 passed.
+- Se separo la logica OAuth a `app/modules/auth/oauth_service.py`.
+- `app/modules/auth/service.py` bajo de 848 a 558 lineas.
+- Validacion actual tras refactor OAuth: `pytest -q` con 39 passed, cobertura 77%, `bandit` 0 hallazgos.
+- Se limpio encoding roto en codigo fuente y documentacion.
+- Se reordeno `app/main.py` sin cambiar rutas ni middlewares.
+- Se normalizaron comentarios y mensajes de `app/core/middleware.py`.
+- Validacion actual tras limpieza de encoding: `pytest -q` con 39 passed, cobertura 77%, `bandit` 0 hallazgos.
+- Se agregaron pruebas de usuarios para email duplicado, update, not found, forgot-password generico, resend verification y reset exitoso.
+- Se corrigio `POST /api/v1/users/resend-verification` como ruta publica.
+- Cobertura global subio a 81%.
+- `app/modules/users/service.py` subio a 62% de cobertura.
+- Validacion actual: `pytest -q` con 46 passed, `flake8` OK y `bandit` 0 hallazgos.
+- Se agregaron pruebas de membresias de organizacion: agregar, duplicado, remover, listar activas y error 404.
+- Se corrigio auditoria en baja de membresia para enviar diccionarios serializables, no objetos SQLAlchemy.
+- `app/modules/organization_users/service.py` subio a 85% de cobertura.
+- Cobertura global subio a 84%.
+- Validacion actual: `pytest -q` con 51 passed, `flake8` OK y `bandit` 0 hallazgos.
+- Se agregaron pruebas para configuracion de organizacion: default, update LIMITED, validacion y permisos VIEWER.
+- `app/modules/organizations/config` quedo en 100% de cobertura.
+- Cobertura global subio a 85%.
+- Validacion actual: `pytest -q` con 55 passed, `flake8` OK y `bandit` 0 hallazgos.
 
 ## Ranking actual
 
-Ranking estimado: 8.2/10
+Ranking estimado: 9.0/10
 
 Meta siguiente: 9/10

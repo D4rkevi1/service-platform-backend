@@ -83,6 +83,15 @@ def remove_user_from_organization(
     if not membership:
         raise HTTPException(status_code=404, detail="Membership not found")
 
+    datos_anteriores = {
+        "id": membership.id,
+        "organization_id": membership.organization_id,
+        "user_id": membership.user_id,
+        "role": membership.role,
+        "is_active": membership.is_active,
+        "date_modified": membership.date_modified,
+    }
+
     membership.is_active = False
     membership.date_modified = now_colombia()
 
@@ -90,6 +99,14 @@ def remove_user_from_organization(
     user = user_repository.obtener_por_id(db, user_id)
 
     membership_remove = repository.update_membership(db, membership)
+    datos_nuevos = {
+        "id": membership_remove.id,
+        "organization_id": membership_remove.organization_id,
+        "user_id": membership_remove.user_id,
+        "role": membership_remove.role,
+        "is_active": membership_remove.is_active,
+        "date_modified": membership_remove.date_modified,
+    }
 
     audit_service._registrar_trazabilidad(
         db=db,
@@ -97,8 +114,8 @@ def remove_user_from_organization(
         tabla="tbl_organization_users",
         accion="USER_ORGANIZATION_REMOVE",
         usuario=membership.id,
-        datos_anteriores=membership,
-        datos_nuevos=membership_remove,
+        datos_anteriores=datos_anteriores,
+        datos_nuevos=datos_nuevos,
         detalle=f"User {user.correo} removed from organization {organization.business_name}",
         usuario_id=None,
         ip_address=ip_address,
