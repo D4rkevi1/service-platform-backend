@@ -58,3 +58,36 @@ def require_organization_roles(*allowed_roles: str):
         )
 
     return dependency
+
+
+def require_platform_roles(*allowed_roles: str):
+    normalized_roles = {role.upper() for role in allowed_roles}
+
+    def dependency(
+        request: Request,
+        db: Session = Depends(get_db),
+    ):
+        user_id = get_current_user_id(request)
+        result = org_user_repository.get_active_platform_membership_with_role(
+            db,
+            user_id,
+        )
+
+        if not result:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Platform membership required",
+            )
+
+        membership, role, _organization = result
+        role_name = role.role.upper()
+
+        if role_name == "SUPER_ADMIN" or role_name in normalized_roles:
+            return membership
+
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Insufficient platform permissions",
+        )
+
+    return dependency

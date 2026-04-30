@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     REDIS_URL: str | None = None
     RATE_LIMIT_BACKEND: str = "memory"
 
+    AI_PROVIDER: str = "fallback"
+    AI_MODEL: str = "gemini-2.5-flash-lite"
+    AI_FALLBACK_ENABLED: bool = True
+    AI_GEMINI_OBJECTS_ENABLED: bool = False
+    AI_MAX_OUTPUT_TOKENS: int = 250
+    GOOGLE_GENAI_API_KEY: str | None = None
+
     LOG_FORMAT: str = "text"
     LOG_LEVEL: str = "INFO"
 

@@ -168,7 +168,13 @@ Pendiente:
 - Se agregaron logs estructurados JSON con `LOG_FORMAT=json`.
 - Se documentaron flujos operativos de Redis, logs y variables de entorno.
 - Se agregaron pruebas para logs estructurados y rate limit con fallback.
-- Validacion actual: `pytest -q` con 59 passed, cobertura 84%, `flake8` OK y `bandit` 0 hallazgos.
+- Validacion anterior: `pytest -q` con 59 passed, cobertura 84%, `flake8` OK y `bandit` 0 hallazgos.
+- Se agrego `is_platform_owner` en organizaciones para marcar a Blackadia como organizacion interna de plataforma.
+- Se agrego migracion Alembic `6b7d2f4a9c10_add_platform_owner_flag.py`.
+- `POST /api/v1/organizations/` ahora requiere membresia activa en Blackadia con rol `SUPER_ADMIN` o `COMERCIAL`.
+- `PUT /api/v1/organizations/{tax_id}` ahora requiere membresia activa en Blackadia con rol `SUPER_ADMIN` o `OPERACIONES`.
+- La membresia de Blackadia no contamina la organizacion primaria del JWT.
+- Validacion actual: `pytest -q` con 61 passed, cobertura 85%, `flake8` OK y `bandit` 0 hallazgos.
 
 ## Ranking actual
 

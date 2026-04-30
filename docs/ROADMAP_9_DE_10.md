@@ -29,6 +29,7 @@
 - [x] Agregar roles/permisos por modulo.
 - [x] Agregar dependencias de autorizacion reusable.
 - [x] Definir permisos por endpoint.
+- [x] Restringir creacion/actualizacion de organizaciones a roles internos de Blackadia.
 - [x] Mejorar OAuth con PKCE.
 - [x] Validar perfiles OAuth con mas rigor.
 - [x] Revisar politica de sesiones por organizacion.

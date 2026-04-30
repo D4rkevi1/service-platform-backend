@@ -60,6 +60,12 @@ class Organization(
         default=True
     )
 
+    is_platform_owner = Column(
+        Boolean,
+        default=False,
+        nullable=False
+    )
+
     date_created = Column(
         DateTime,
         default=now_colombia

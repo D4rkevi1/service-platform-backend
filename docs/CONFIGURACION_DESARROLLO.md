@@ -5,9 +5,11 @@ Este documento resume como esta quedando configurado el backend y que debes tene
 ## Servicios locales
 
 - Backend FastAPI: `http://127.0.0.1:8000`
+- Frontend SigthSocial: `http://localhost:9003`
 - Swagger: `http://127.0.0.1:8000/docs`
 - Health check: `http://127.0.0.1:8000/health`
 - PostgreSQL: `localhost:5432`
+- Redis: `localhost:6379`
 
 Solo usamos un servidor backend: `8000`.
 
@@ -50,6 +52,56 @@ RATE_LIMIT_BACKEND=memory
 LOG_FORMAT=text
 LOG_LEVEL=INFO
 ```
+
+## Frontend SigthSocial
+
+El frontend Next.js se encuentra en:
+
+```text
+backend/SigthSocial/sightsocial
+```
+
+Comandos principales:
+
+```bash
+npm install
+npm run dev
+npm run typecheck
+npm run build
+```
+
+Variable esperada:
+
+```env
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000/api/v1
+```
+
+El backend debe permitir CORS desde:
+
+```text
+http://localhost:9003
+```
+
+## IA para SigthSocial
+
+El frontend no debe llamar Gemini directamente.
+
+Flujo actual:
+
+```text
+Next.js
+  -> POST /api/v1/ai/recognize
+  -> plataforma-servicios
+  -> fallback local / proveedor IA futuro
+```
+
+Endpoint:
+
+```http
+POST /api/v1/ai/recognize
+```
+
+Este endpoint requiere JWT y queda auditado. Actualmente responde fallback local porque la cuota de Gemini estaba agotada o en cero durante las pruebas.
 
 ## Autenticacion
 
@@ -111,6 +163,97 @@ Endpoints protegidos por rol:
 - `DELETE /api/v1/organizations/{organization_id}/users/{user_id}`
 - `GET /api/v1/organizations/{organization_id}/config`
 - `PATCH /api/v1/organizations/{organization_id}/config`
+
+## Blackadia como organizacion de plataforma
+
+Para evitar que cualquier usuario autenticado cree empresas, se agrego una regla global controlada desde la organizacion interna Blackadia.
+
+Esta configuracion no se hace desde Swagger ni desde el flujo normal de usuarios. Es un paso administrativo inicial que se debe hacer por debajo, directamente en base de datos o mediante una migracion/seed controlado:
+
+1. Crear o identificar la organizacion owner de la plataforma: Blackadia.
+2. Marcar esa organizacion con `is_platform_owner=true`.
+3. Crear o identificar el usuario interno que sera super usuario de plataforma.
+4. Asociar ese usuario a Blackadia en `tbl_organization_users`.
+5. Asignarle el rol `SUPER_ADMIN`.
+
+Sin esos pasos, el backend protege correctamente la creacion de organizaciones y respondera `403 Platform membership required`.
+
+Reglas actuales:
+
+- Blackadia debe existir en `seguridad.tbl_organizations` con `is_platform_owner=true`.
+- Solo miembros activos de Blackadia pueden tener permisos de plataforma.
+- `SUPER_ADMIN` en una empresa cliente no sirve como permiso global.
+- Crear organizacion requiere rol Blackadia `SUPER_ADMIN` o `COMERCIAL`.
+- Actualizar organizacion requiere rol Blackadia `SUPER_ADMIN` o `OPERACIONES`.
+- Blackadia no se toma como organizacion primaria del JWT del usuario.
+
+Configuracion manual de desarrollo para crear/marcar Blackadia:
+
+```sql
+INSERT INTO seguridad.tbl_organizations (
+    business_name,
+    type_id,
+    tax_id,
+    admin_email,
+    phone,
+    address,
+    is_active,
+    is_platform_owner,
+    date_created,
+    date_modified
+)
+SELECT
+    'Blackadia',
+    1,
+    'BLACKADIA',
+    'admin@blackadia.local',
+    '3000000000',
+    'Platform owner',
+    true,
+    true,
+    NOW(),
+    NOW()
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM seguridad.tbl_organizations
+    WHERE tax_id = 'BLACKADIA'
+       OR is_platform_owner = true
+);
+
+UPDATE seguridad.tbl_organizations
+SET is_platform_owner = true
+WHERE tax_id = 'BLACKADIA'
+   OR business_name ILIKE 'Blackadia';
+```
+
+Configuracion manual para dar permiso al super usuario interno:
+
+```sql
+
+INSERT INTO seguridad.tbl_organization_users (
+    organization_id,
+    user_id,
+    role,
+    is_active,
+    date_created,
+    date_modified
+)
+SELECT o.id, u.id, r.id, true, NOW(), NOW()
+FROM seguridad.tbl_organizations o,
+     seguridad.tbl_users u,
+     seguridad.pa_roles_org r
+WHERE o.is_platform_owner = true
+  AND u.correo = 'tu_correo@example.com'
+  AND r.role = 'SUPER_ADMIN'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM seguridad.tbl_organization_users ou
+      WHERE ou.organization_id = o.id
+        AND ou.user_id = u.id
+  );
+```
+
+Reemplaza `tu_correo@example.com` por el correo del usuario interno que debe administrar la plataforma.
 
 ## OAuth Google y Microsoft
 
@@ -180,7 +323,7 @@ Comandos utiles:
 Estado actual:
 
 ```text
-1f16c7a65e15 (head)
+6b7d2f4a9c10 (head)
 ```
 
 Migraciones creadas:
@@ -188,6 +331,7 @@ Migraciones creadas:
 - `8f0acf3320d4_baseline_current_schema.py`: baseline vacio del schema actual.
 - `d927dc24bec3_organizations_tax_id_phone_as_text.py`: `tax_id` y `phone` como texto.
 - `1f16c7a65e15_add_token_indexes.py`: indices para busquedas/limpieza de tokens.
+- `6b7d2f4a9c10_add_platform_owner_flag.py`: bandera `is_platform_owner` para Blackadia.
 
 ## Pruebas
 
@@ -218,8 +362,8 @@ Resultado anterior aproximado: 74%.
 Resultado actual en rama `feature/authentication`:
 
 ```text
-59 passed
-84% coverage
+61 passed
+85% coverage
 flake8 OK
 bandit 0 hallazgos
 ```

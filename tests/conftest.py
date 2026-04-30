@@ -15,6 +15,8 @@ from app.core.dependencies import get_db  # noqa: E402
 from app.core.utils import now_colombia  # noqa: E402
 from app.modules.notificaciones.model import NotificationTemplate  # noqa: E402
 from app.modules.organization_users.model import OrganizationRole  # noqa: E402
+from app.modules.organization_users.model import OrganizationUser  # noqa: E402
+from app.modules.organizations.model import Organization  # noqa: E402
 from app.modules.users.model import Parameter, Parameter_type_id  # noqa: E402
 from app.modules.users import repository as user_repository  # noqa: E402
 
@@ -216,5 +218,62 @@ def auth_session(client, verified_user):
 
 
 @pytest.fixture
-def auth_headers(auth_session):
+def auth_headers(auth_session, db_session):
+    now = now_colombia()
+    platform_org = (
+        db_session.query(Organization)
+        .filter(Organization.is_platform_owner.is_(True))
+        .first()
+    )
+
+    if not platform_org:
+        platform_org = Organization(
+            business_name="Blackadia",
+            type_id=1,
+            tax_id=f"BLACKADIA-{uuid.uuid4().hex[:8]}",
+            admin_email="admin@blackadia.local",
+            phone="3000000000",
+            address="Platform owner",
+            is_active=True,
+            is_platform_owner=True,
+            date_created=now,
+            date_modified=now,
+        )
+        db_session.add(platform_org)
+        db_session.commit()
+        db_session.refresh(platform_org)
+
+    super_admin_role = (
+        db_session.query(OrganizationRole)
+        .filter(OrganizationRole.role == "SUPER_ADMIN")
+        .first()
+    )
+    assert super_admin_role is not None
+
+    membership = (
+        db_session.query(OrganizationUser)
+        .filter(
+            OrganizationUser.organization_id == platform_org.id,
+            OrganizationUser.user_id == auth_session["user"]["id"],
+        )
+        .first()
+    )
+
+    if not membership:
+        membership = OrganizationUser(
+            organization_id=platform_org.id,
+            user_id=auth_session["user"]["id"],
+            role=super_admin_role.id,
+            is_active=True,
+            date_created=now,
+            date_modified=now,
+        )
+        db_session.add(membership)
+    else:
+        membership.role = super_admin_role.id
+        membership.is_active = True
+        membership.date_modified = now
+
+    db_session.commit()
+
     return {"Authorization": f"Bearer {auth_session['access_token']}"}

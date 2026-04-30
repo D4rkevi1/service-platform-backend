@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_db
+from app.core.dependencies import get_db, require_platform_roles
 from app.core.utils import get_client_ip
 from app.modules.organizations import service
 from app.modules.organizations.schema import (
@@ -18,6 +18,7 @@ def create_organization(
     data: OrganizationCreate,
     request: Request,
     db: Session = Depends(get_db),
+    _platform_membership=Depends(require_platform_roles("SUPER_ADMIN", "COMERCIAL")),
 ):
     ip_cliente = get_client_ip(request)
     request_id = request.state.request_id
@@ -41,6 +42,7 @@ def update_organization(
     data: OrganizationUpdate,
     request: Request,
     db: Session = Depends(get_db),
+    _platform_membership=Depends(require_platform_roles("SUPER_ADMIN", "OPERACIONES")),
 ):
     ip_cliente = get_client_ip(request)
     request_id = request.state.request_id

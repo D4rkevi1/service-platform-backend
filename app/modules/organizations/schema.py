@@ -33,10 +33,11 @@ class OrganizationResponse(
     phone: str | None
     address: str | None
     is_active: bool
+    is_platform_owner: bool
     date_created: datetime
     date_modified: datetime
 
-    model_config = {
+    model_config = {"""  """
         "from_attributes": True
     }
 
@@ -44,4 +45,5 @@ class OrganizationResponse(
 class OrganizationUpdate(BaseModel):
     business_name: str | None = None
     phone: str | None = None
-    address: str | None
+    address: str | None = None
+    admin_email: EmailStr | None = None

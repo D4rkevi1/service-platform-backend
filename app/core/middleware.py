@@ -154,6 +154,9 @@ class AuthMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         method = request.method
 
+        if method == "OPTIONS":
+            return await call_next(request)
+
         if (method, path) in PUBLIC_ROUTES:
             return await call_next(request)
 
