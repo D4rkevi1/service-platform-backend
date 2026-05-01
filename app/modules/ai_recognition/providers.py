@@ -11,29 +11,44 @@ class AiProviderError(Exception):
     pass
 
 
-def _prompt_for_mode(mode: str, language_code: str):
+def _prompt_for_mode(mode: str, language_code: str, memory_context: str | None = None):
     language = "Spanish" if language_code.lower().startswith("es") else "English"
+    memory_instruction = ""
+
+    if memory_context:
+        memory_instruction = (
+            "\nConfirmed user memory. Use only as context, never as absolute proof. "
+            "If there is not enough visual evidence, say it is a possible match. "
+            f"\n{memory_context}"
+        )
 
     if mode == "environment":
         return (
             f"{language}. For a blind user, describe the scene in max 4 short "
             "sentences. Focus on obstacles, paths, people, objects and safety."
+            f"{memory_instruction}"
         )
 
     if mode == "people":
         return (
             f"{language}. Say if people are visible. Max 3 short sentences. "
             "Do not identify names unless known. Include count and position."
+            f"{memory_instruction}"
         )
 
     return (
         f"{language}. List nearby objects only. Include quantity and position. "
-        "Max 6 bullets."
+        f"Max 6 bullets.{memory_instruction}"
     )
 
 
-def _build_parts(mode: str, photo_source: str, language_code: str):
-    parts = [{"text": _prompt_for_mode(mode, language_code)}]
+def _build_parts(
+    mode: str,
+    photo_source: str,
+    language_code: str,
+    memory_context: str | None = None,
+):
+    parts = [{"text": _prompt_for_mode(mode, language_code, memory_context)}]
     match = DATA_URL_RE.match(photo_source)
 
     if match:
@@ -59,6 +74,7 @@ def recognize_with_gemini(
     mode: str,
     photo_source: str,
     language_code: str,
+    memory_context: str | None = None,
 ):
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -68,7 +84,12 @@ def recognize_with_gemini(
         "contents": [
             {
                 "role": "user",
-                "parts": _build_parts(mode, photo_source, language_code),
+                "parts": _build_parts(
+                    mode,
+                    photo_source,
+                    language_code,
+                    memory_context,
+                ),
             }
         ],
         "generationConfig": {

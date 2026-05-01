@@ -20,6 +20,7 @@ from app.core.public_routes import PUBLIC_PREFIXES, PUBLIC_ROUTES
 from app.core.settings import settings
 from app.modules.auth.routes import router as auth_router
 from app.modules.ai_recognition.routes import router as ai_recognition_router
+from app.modules.memory.routes import router as memory_router
 from app.modules.notificaciones.routes import router as notifications_router
 from app.modules.organization_users.routes import router as org_users_router
 from app.modules.organizations.config.routes import router as org_config_router
@@ -117,6 +118,7 @@ api_v1_router = APIRouter(prefix="/api/v1")
 
 api_v1_router.include_router(users_router)
 api_v1_router.include_router(ai_recognition_router)
+api_v1_router.include_router(memory_router)
 api_v1_router.include_router(notifications_router)
 api_v1_router.include_router(organizations_router)
 api_v1_router.include_router(org_users_router)

@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     AI_FALLBACK_ENABLED: bool = True
     AI_GEMINI_OBJECTS_ENABLED: bool = False
     AI_MAX_OUTPUT_TOKENS: int = 250
+    AI_MAX_REQUESTS_PER_USER_PER_DAY: int = 30
+    AI_MAX_GEMINI_REQUESTS_PER_USER_PER_DAY: int = 20
     GOOGLE_GENAI_API_KEY: str | None = None
 
     LOG_FORMAT: str = "text"
