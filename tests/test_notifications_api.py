@@ -16,7 +16,7 @@ def test_send_email_requires_authentication(client):
 
 def test_send_email_sends_to_all_recipients_and_audits(
     client,
-    auth_headers,
+    admin_headers,
     db_session,
     monkeypatch,
 ):
@@ -45,7 +45,7 @@ def test_send_email_sends_to_all_recipients_and_audits(
             "subject": "Welcome",
             "html_body": "<p>Hello</p>",
         },
-        headers=auth_headers,
+        headers=admin_headers,
     )
 
     assert response.status_code == 200
@@ -78,7 +78,7 @@ def test_send_email_sends_to_all_recipients_and_audits(
     assert audit.request_id
 
 
-def test_send_email_rejects_large_attachments(client, auth_headers):
+def test_send_email_rejects_large_attachments(client, admin_headers):
     response = client.post(
         "/api/v1/notifications/send-email",
         data={
@@ -93,21 +93,21 @@ def test_send_email_rejects_large_attachments(client, auth_headers):
                 "text/plain",
             )
         },
-        headers=auth_headers,
+        headers=admin_headers,
     )
 
     assert response.status_code == 400
     assert response.json()["message"] == "File large.txt exceeds the allowed size"
 
 
-def test_send_email_requires_recipients(client, auth_headers):
+def test_send_email_requires_recipients(client, admin_headers):
     response = client.post(
         "/api/v1/notifications/send-email",
         data={
             "subject": "Test",
             "html_body": "<p>Hello</p>",
         },
-        headers=auth_headers,
+        headers=admin_headers,
     )
 
     assert response.status_code == 422

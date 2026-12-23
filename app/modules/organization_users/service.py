@@ -7,10 +7,36 @@ from app.modules.organizations import repository as org_repository
 from app.modules.users import repository as user_repository
 
 
+def _ensure_can_manage_role(db, organization_id: int, actor, role_id: int):
+    """ADMIN is managed only by admins; SUPER_ADMIN only by the platform."""
+    role = repository.get_role_by_id(db, role_id)
+
+    if not role:
+        raise HTTPException(status_code=404, detail="Role not found")
+
+    if actor.is_platform_admin:
+        return
+
+    result = repository.get_active_membership_with_role(db, organization_id, actor.id)
+    actor_role = result[1].role.upper() if result else None
+    target_role = role.role.upper()
+
+    allowed = actor_role == "SUPER_ADMIN" or (
+        target_role != "SUPER_ADMIN"
+        and (target_role != "ADMIN" or actor_role == "ADMIN")
+    )
+
+    if target_role == "SUPER_ADMIN" or not allowed:
+        raise HTTPException(
+            status_code=403, detail="Insufficient permissions for this role"
+        )
+
+
 def add_user_to_organization(
     db,
     organization_id: int,
     data,
+    actor,
     ip_address: str | None = None,
     request_id: str | None = None,
 ):
@@ -23,6 +49,8 @@ def add_user_to_organization(
 
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
+
+    _ensure_can_manage_role(db, organization_id, actor, data.role)
 
     existing = repository.get_membership(db, organization_id, data.user_id)
 
@@ -75,6 +103,7 @@ def remove_user_from_organization(
     db,
     organization_id: int,
     user_id: int,
+    actor,
     ip_address: str | None = None,
     request_id: str | None = None,
 ):
@@ -82,6 +111,9 @@ def remove_user_from_organization(
 
     if not membership:
         raise HTTPException(status_code=404, detail="Membership not found")
+
+    _ensure_can_manage_role(db, organization_id, actor, membership.role)
+    datos_anteriores = {"is_active": membership.is_active, "role": membership.role}
 
     membership.is_active = False
     membership.date_modified = now_colombia()
@@ -97,8 +129,8 @@ def remove_user_from_organization(
         tabla="tbl_organization_users",
         accion="USER_ORGANIZATION_REMOVE",
         usuario=membership.id,
-        datos_anteriores=membership,
-        datos_nuevos=membership_remove,
+        datos_anteriores=datos_anteriores,
+        datos_nuevos={"is_active": False, "role": membership_remove.role},
         detalle=f"User {user.correo} removed from organization {organization.business_name}",
         usuario_id=None,
         ip_address=ip_address,

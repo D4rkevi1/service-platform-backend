@@ -5,7 +5,11 @@ from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_db
+from app.core.dependencies import (
+    get_db,
+    require_platform_admin,
+    require_self_or_platform_admin,
+)
 from app.core.utils import get_client_ip
 from app.modules.users import repository, service
 from app.modules.users.schema import (
@@ -38,7 +42,11 @@ def _delete_profile_photo(path: str | None):
         file_path.unlink()
 
 
-@router.get("/", response_model=list[UserResponse])
+@router.get(
+    "/",
+    response_model=list[UserResponse],
+    dependencies=[Depends(require_platform_admin)],
+)
 def list_users(
     skip: int = 0,
     limit: int = 10,
@@ -97,7 +105,11 @@ def resend_verification(data: EmailRequest, db: Session = Depends(get_db)):
     return service.resend_verification(db, data.email)
 
 
-@router.get("/{user_id}", response_model=UserResponse)
+@router.get(
+    "/{user_id}",
+    response_model=UserResponse,
+    dependencies=[Depends(require_self_or_platform_admin)],
+)
 def get_user(user_id: int, db: Session = Depends(get_db)):
     usuario = service.buscar_usuario(db, user_id)
 
@@ -107,7 +119,11 @@ def get_user(user_id: int, db: Session = Depends(get_db)):
     return usuario
 
 
-@router.put("/{user_id}", response_model=UserResponse)
+@router.put(
+    "/{user_id}",
+    response_model=UserResponse,
+    dependencies=[Depends(require_self_or_platform_admin)],
+)
 def update_user(
     user_id: int,
     data: UserUpdate,
@@ -125,7 +141,10 @@ def update_user(
     return usuario
 
 
-@router.post("/{user_id}/profile-photo")
+@router.post(
+    "/{user_id}/profile-photo",
+    dependencies=[Depends(require_self_or_platform_admin)],
+)
 def upload_or_update_profile_photo(
     user_id: int,
     request: Request,
@@ -178,7 +197,7 @@ def upload_or_update_profile_photo(
     }
 
 
-@router.delete("/{user_id}")
+@router.delete("/{user_id}", dependencies=[Depends(require_self_or_platform_admin)])
 def delete_user(user_id: int, request: Request, db: Session = Depends(get_db)):
     ip_cliente = get_client_ip(request)
     request_id = request.state.request_id
@@ -191,7 +210,10 @@ def delete_user(user_id: int, request: Request, db: Session = Depends(get_db)):
     return {"message": "User deactivated successfully"}
 
 
-@router.delete("/{user_id}/profile-photo")
+@router.delete(
+    "/{user_id}/profile-photo",
+    dependencies=[Depends(require_self_or_platform_admin)],
+)
 def delete_profile_photo(
     user_id: int,
     request: Request,

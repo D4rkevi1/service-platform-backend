@@ -3,14 +3,14 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_db
+from app.core.dependencies import get_db, require_platform_admin
 from app.core.utils import get_client_ip
 from app.modules.notificaciones import service
 
 router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 
-@router.post("/send-email")
+@router.post("/send-email", dependencies=[Depends(require_platform_admin)])
 async def send_email_notification(
     request: Request,
     recipients: List[str] = Form(...),

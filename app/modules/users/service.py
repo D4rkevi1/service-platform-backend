@@ -59,7 +59,7 @@ def create_user(
         "fecha_nacimiento": data.fecha_nacimiento,
         "user": data.correo,
         "password_hash": password_hash,
-        "status_id": data.status_id,
+        "status_id": 1,  # el cliente no elige su estado
         "is_verified": False,
         "tipo_persona": data.tipo_persona,
         "date_created": now_colombia(),

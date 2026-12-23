@@ -53,6 +53,9 @@ Create an environment file from `.env.example`, then start the stack:
 docker compose up --build
 ```
 
+The container applies database migrations on startup. Without Docker, run
+`alembic upgrade head` before starting the API or the tests.
+
 Run tests:
 
 ```bash

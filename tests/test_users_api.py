@@ -22,7 +22,7 @@ def test_create_user(client):
     assert response.status_code in [200, 201]
 
 
-def test_delete_user(client, auth_headers):
+def test_delete_user(client, admin_headers):
     unique_email = f"del_{uuid.uuid4().hex[:8]}" "@example.com"
 
     create_payload = {
@@ -42,12 +42,12 @@ def test_delete_user(client, auth_headers):
 
     usuario_id = create_response.json()["id"]
 
-    response = client.delete(f"/api/v1/users/{usuario_id}", headers=auth_headers)
+    response = client.delete(f"/api/v1/users/{usuario_id}", headers=admin_headers)
 
     assert response.status_code == 200
 
 
-def test_get_created_user(client, auth_headers):
+def test_get_created_user(client, admin_headers):
     unique_email = f"get_{uuid.uuid4().hex[:8]}" "@example.com"
 
     create_payload = {
@@ -67,7 +67,7 @@ def test_get_created_user(client, auth_headers):
 
     usuario_id = create_response.json()["id"]
 
-    response = client.get(f"/api/v1/users/{usuario_id}", headers=auth_headers)
+    response = client.get(f"/api/v1/users/{usuario_id}", headers=admin_headers)
 
     assert response.status_code == 200
 

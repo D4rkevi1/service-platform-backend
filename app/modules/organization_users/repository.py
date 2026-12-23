@@ -11,6 +11,14 @@ def create_membership(db, data: dict):
     return membership
 
 
+def get_role_by_name(db, name: str):
+    return db.query(OrganizationRole).filter(OrganizationRole.role == name).first()
+
+
+def get_role_by_id(db, role_id: int):
+    return db.query(OrganizationRole).filter(OrganizationRole.id == role_id).first()
+
+
 def get_membership(db, organization_id: int, user_id: int):
     return (
         db.query(OrganizationUser)
