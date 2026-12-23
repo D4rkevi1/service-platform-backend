@@ -1,6 +1,10 @@
+import hashlib
+
 from fastapi import Request
 from datetime import datetime, date
 from zoneinfo import ZoneInfo
+
+from app.core.settings import settings
 
 
 def now_colombia():
@@ -9,24 +13,27 @@ def now_colombia():
 
 def get_client_ip(request: Request) -> str | None:
     """
-    Obtiene la IP real del cliente.
-    Prioriza headers de proxy / balanceador.
+    IP del cliente. X-Forwarded-For lo puede escribir cualquiera, asi que solo
+    se usa la entrada agregada por nuestros proxies (TRUSTED_PROXY_COUNT).
     """
 
-    x_forwarded_for = request.headers.get("x-forwarded-for")
+    hops = settings.TRUSTED_PROXY_COUNT
 
-    if x_forwarded_for:
-        return x_forwarded_for.split(",")[0].strip()
+    if hops > 0:
+        forwarded = request.headers.get("x-forwarded-for", "")
+        chain = [ip.strip() for ip in forwarded.split(",") if ip.strip()]
 
-    x_real_ip = request.headers.get("x-real-ip")
-
-    if x_real_ip:
-        return x_real_ip.strip()
+        if len(chain) >= hops:
+            return chain[-hops]
 
     if request.client:
         return request.client.host
 
     return None
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def obtener_ip_cliente(request: Request) -> str | None:

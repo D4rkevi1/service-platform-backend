@@ -6,6 +6,15 @@ from app.core.utils import now_colombia, serializar_json
 
 logger = logging.getLogger("plataforma_servicios")
 
+SENSITIVE_FIELDS = {"password_hash", "token"}
+
+
+def _without_secrets(data: dict | None):
+    if not data:
+        return data
+
+    return {k: v for k, v in data.items() if k not in SENSITIVE_FIELDS}
+
 
 def _safe_audit_call(action: str, callback, default=None):
     try:
@@ -62,9 +71,9 @@ def registrar_historico(
     ip_address: str | None = None,
     request_id: str | None = None,
 ):
-    datos_anteriores = serializar_json(datos_anteriores)
+    datos_anteriores = serializar_json(_without_secrets(datos_anteriores))
 
-    datos_nuevos = serializar_json(datos_nuevos)
+    datos_nuevos = serializar_json(_without_secrets(datos_nuevos))
 
     campos = []
 

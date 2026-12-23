@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     MICROSOFT_CLIENT_SECRET: str | None = None
     MICROSOFT_TENANT_ID: str = "common"
 
+    # Proxies propios delante de la API (0 = ignorar X-Forwarded-For)
+    TRUSTED_PROXY_COUNT: int = 0
+
     model_config = SettingsConfigDict(
         env_file=".env",
         extra="ignore"

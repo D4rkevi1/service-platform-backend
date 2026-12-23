@@ -18,6 +18,7 @@ PUBLIC_ROUTES = [
     ("POST", "/api/v1/users/forgot-password"),
     ("POST", "/api/v1/users/reset-password"),
     ("GET", "/api/v1/users/confirm-email"),
+    ("POST", "/api/v1/users/resend-verification"),
 ]
 
 PUBLIC_PREFIXES = [
