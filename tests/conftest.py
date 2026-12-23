@@ -3,6 +3,8 @@ import uuid
 from pathlib import Path
 
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
@@ -17,6 +19,11 @@ from app.modules.notificaciones.model import NotificationTemplate  # noqa: E402
 from app.modules.organization_users.model import OrganizationRole  # noqa: E402
 from app.modules.users.model import Parameter, Parameter_type_id  # noqa: E402
 from app.modules.users import repository as user_repository  # noqa: E402
+
+
+@pytest.fixture(scope="session", autouse=True)
+def migrated_database():
+    command.upgrade(Config(str(ROOT_DIR / "alembic.ini")), "head")
 
 
 @pytest.fixture(autouse=True)
@@ -218,3 +225,13 @@ def auth_session(client, verified_user):
 @pytest.fixture
 def auth_headers(auth_session):
     return {"Authorization": f"Bearer {auth_session['access_token']}"}
+
+
+@pytest.fixture
+def admin_headers(auth_headers, auth_session, db_session):
+    """Same session as auth_headers, with the user promoted to platform admin."""
+    user = user_repository.obtener_por_id(db_session, auth_session["user"]["id"])
+    user.is_platform_admin = True
+    db_session.commit()
+
+    return auth_headers

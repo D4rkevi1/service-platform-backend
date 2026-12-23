@@ -6,6 +6,7 @@
     Boolean,
     DateTime,
     ForeignKey,
+    false,
 )
 from sqlalchemy.orm import relationship
 from app.core.utils import now_colombia
@@ -36,6 +37,10 @@ class User(Base):
     is_verified = Column(Boolean, default=False, nullable=False)
 
     tipo_persona = Column(String(100), nullable=False)
+
+    is_platform_admin = Column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
 
     date_created = Column(DateTime, default=now_colombia)
     date_modified = Column(DateTime, default=now_colombia)

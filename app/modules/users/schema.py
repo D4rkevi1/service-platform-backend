@@ -12,7 +12,7 @@ class UserCreate(BaseModel):
     foto_perfil: str | None = None
     fecha_nacimiento: date
     password: str = Field(..., min_length=8, max_length=100)
-    status_id: int
+    status_id: int = 1  # se ignora: toda cuenta nueva queda activa
     tipo_persona: str = Field(..., min_length=2, max_length=100)
 
 

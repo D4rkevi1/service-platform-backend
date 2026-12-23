@@ -1,13 +1,18 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_db, require_organization_roles
+from app.core.dependencies import (
+    get_current_user,
+    get_db,
+    require_organization_roles,
+)
 from app.core.utils import get_client_ip
 from app.modules.organization_users import service
 from app.modules.organization_users.schema import (
     OrganizationUserCreate,
     OrganizationUserResponse,
 )
+from app.modules.users.model import User
 
 router = APIRouter(prefix="/organizations", tags=["Organization Users"])
 
@@ -22,6 +27,7 @@ def add_user_to_organization(
     request: Request,
     db: Session = Depends(get_db),
     _membership=Depends(require_organization_roles("ADMIN", "MANAGER")),
+    actor: User = Depends(get_current_user),
 ):
     ip_cliente = get_client_ip(request)
     request_id = request.state.request_id
@@ -30,6 +36,7 @@ def add_user_to_organization(
         db,
         organization_id,
         data,
+        actor,
         ip_cliente,
         request_id,
     )
@@ -56,6 +63,7 @@ def remove_user_from_organization(
     request: Request,
     db: Session = Depends(get_db),
     _membership=Depends(require_organization_roles("ADMIN", "MANAGER")),
+    actor: User = Depends(get_current_user),
 ):
     ip_cliente = get_client_ip(request)
     request_id = request.state.request_id
@@ -64,6 +72,7 @@ def remove_user_from_organization(
         db,
         organization_id,
         user_id,
+        actor,
         ip_cliente,
         request_id,
     )

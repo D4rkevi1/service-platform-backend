@@ -5,3 +5,5 @@ exclude =
     venv,
     .git,
     __pycache__
+per-file-ignores =
+    migrations/versions/a1b2c3d4e5f6_seed_reference_data.py: E501

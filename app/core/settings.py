@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     # ==============================
     # ⚙️ CONFIG
     # ==============================
-    AUTO_CREATE_TABLES: bool = True
+    AUTO_CREATE_TABLES: bool = False
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
     # ==============================

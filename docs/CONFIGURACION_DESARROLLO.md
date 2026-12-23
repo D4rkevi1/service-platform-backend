@@ -33,7 +33,7 @@ EMAIL_FROM=change_me@example.com
 APP_BASE_URL=http://localhost:8000
 APP_FRONTEND_URL=http://localhost:3000
 API_PREFIX=/api/v1
-AUTO_CREATE_TABLES=true
+AUTO_CREATE_TABLES=false
 ACCESS_TOKEN_EXPIRE_MINUTES=60
 
 SECRET_KEY=change_me_use_a_long_random_secret
@@ -79,6 +79,28 @@ La validacion usa:
 - `pa_roles_org`, para validar el nombre del rol.
 
 `SUPER_ADMIN` tiene acceso automatico cuando existe como rol activo en la organizacion.
+Quien crea una organizacion queda como su `ADMIN`. Solo un `ADMIN` gestiona el rol
+`ADMIN`; un `MANAGER` no puede asignarlo ni retirarlo.
+
+### Administrador de plataforma
+
+Es la marca `is_platform_admin` del usuario. Solo el administrador de plataforma puede:
+
+- listar usuarios y consultar o modificar cuentas ajenas;
+- usar `POST /api/v1/notifications/send-email`;
+- asignar `SUPER_ADMIN`;
+- acceder a cualquier organizacion.
+
+No hay endpoint para otorgarla. Con la cuenta ya registrada y verificada:
+
+```bash
+python -m scripts.make_platform_admin correo@ejemplo.com
+# con Docker
+docker compose exec api python -m scripts.make_platform_admin correo@ejemplo.com
+```
+
+Cada usuario puede consultar, editar y desactivar su propia cuenta. Los correos de
+verificacion, recuperacion y alerta de acceso los envia el sistema automaticamente.
 
 Endpoints protegidos por rol:
 
@@ -140,17 +162,22 @@ Comandos utiles:
 .\venv\Scripts\alembic.exe upgrade head
 ```
 
+El esquema y los datos base salen de las migraciones, asi que antes de arrancar o
+probar hay que ejecutar `alembic upgrade head` (Docker lo hace solo).
+
 Estado actual:
 
 ```text
-1f16c7a65e15 (head)
+b2c3d4e5f6a7 (head)
 ```
 
 Migraciones creadas:
 
-- `8f0acf3320d4_baseline_current_schema.py`: baseline vacio del schema actual.
+- `8f0acf3320d4_baseline_current_schema.py`: esquema inicial (omite tablas existentes).
 - `d927dc24bec3_organizations_tax_id_phone_as_text.py`: `tax_id` y `phone` como texto.
 - `1f16c7a65e15_add_token_indexes.py`: indices para busquedas/limpieza de tokens.
+- `a1b2c3d4e5f6_seed_reference_data.py`: estados, roles, tipos de documento y plantillas.
+- `b2c3d4e5f6a7_add_platform_admin_flag.py`: marca de administrador de plataforma.
 
 ## Pruebas
 

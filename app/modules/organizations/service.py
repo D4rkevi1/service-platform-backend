@@ -6,11 +6,13 @@ from app.core.utils import (
 from app.modules.organizations import (
     repository
 )
+from app.modules.organization_users import repository as org_user_repository
 
 
 def create_organization(
     db,
     data,
+    creator_user_id: int,
     ip_address: str | None = None, request_id: str | None = None
 ):
     existing_organization = (
@@ -45,6 +47,19 @@ def create_organization(
                         db,
                         organization_data
                     )
+
+    # quien crea la organizacion queda como su administrador
+    org_user_repository.create_membership(
+        db,
+        {
+            "organization_id": organization.id,
+            "user_id": creator_user_id,
+            "role": org_user_repository.get_role_by_name(db, "ADMIN").id,
+            "is_active": True,
+            "date_created": now_colombia(),
+            "date_modified": now_colombia(),
+        },
+    )
 
     audit_service._registrar_trazabilidad(
         db=db,
