@@ -13,6 +13,7 @@ sys.path.insert(0, str(ROOT_DIR))
 
 from app.main import app  # noqa: E402
 from app.core.database import engine  # noqa: E402
+from app.core.settings import settings  # noqa: E402
 from app.core.dependencies import get_db  # noqa: E402
 from app.core.utils import now_colombia  # noqa: E402
 from app.modules.notificaciones.model import NotificationTemplate  # noqa: E402
@@ -155,7 +156,7 @@ def db_session(monkeypatch):
 
 
 @pytest.fixture
-def client(db_session):
+def client(db_session, monkeypatch):
     def override_get_db():
         try:
             yield db_session
@@ -163,6 +164,8 @@ def client(db_session):
             pass
 
     app.dependency_overrides[get_db] = override_get_db
+    # los tests simulan clientes distintos con X-Forwarded-For
+    monkeypatch.setattr(settings, "TRUSTED_PROXY_COUNT", 1)
     app.middleware_stack = None
 
     with TestClient(app) as test_client:

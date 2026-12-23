@@ -125,6 +125,14 @@ Endpoints:
 
 Para usarlos necesitas configurar las credenciales OAuth en `.env`.
 
+Solo se vincula o crea una cuenta si el proveedor confirma el correo
+(`email_verified`). Microsoft no envia ese dato, por lo que su login requiere un
+`MICROSOFT_TENANT_ID` propio; con `common` se rechaza.
+
+Detras de un proxy (Render, Nginx, etc.) define `TRUSTED_PROXY_COUNT` con el numero
+de proxies. Con `0`, todas las peticiones parecerian venir del proxy y compartirian
+el limite.
+
 El flujo OAuth usa PKCE:
 
 - El endpoint de URL devuelve `code_verifier`.
@@ -168,7 +176,7 @@ probar hay que ejecutar `alembic upgrade head` (Docker lo hace solo).
 Estado actual:
 
 ```text
-b2c3d4e5f6a7 (head)
+c3d4e5f6a7b8 (head)
 ```
 
 Migraciones creadas:
@@ -178,6 +186,7 @@ Migraciones creadas:
 - `1f16c7a65e15_add_token_indexes.py`: indices para busquedas/limpieza de tokens.
 - `a1b2c3d4e5f6_seed_reference_data.py`: estados, roles, tipos de documento y plantillas.
 - `b2c3d4e5f6a7_add_platform_admin_flag.py`: marca de administrador de plataforma.
+- `c3d4e5f6a7b8_remove_hashes_from_history.py`: borra hashes de password del historico.
 
 ## Pruebas
 

@@ -2,7 +2,7 @@ import secrets
 from pathlib import Path
 from datetime import timedelta
 from fastapi import HTTPException
-from app.core.utils import now_colombia
+from app.core.utils import hash_token, now_colombia
 from app.modules.users import repository
 from app.modules.notificaciones import repository as noti_repository
 from app.modules.notificaciones.email_service import email_service
@@ -74,7 +74,7 @@ def create_user(
         {
             "usuario_id": usuario.id,
             "tipo": "VERIFY_EMAIL",
-            "token": token_verificacion,
+            "token": hash_token(token_verificacion),
             "fecha_expiracion": (now_colombia() + timedelta(hours=1)),
         },
     )
@@ -119,7 +119,7 @@ def create_user(
 def confirm_email(
     db, token: str, ip_address: str | None = None, request_id: str | None = None
 ):
-    token_db = token_repository.obtener_token_activo(db, token, "VERIFY_EMAIL")
+    token_db = token_repository.obtener_token_activo(db, hash_token(token), "VERIFY_EMAIL")
 
     if not token_db:
         raise HTTPException(
@@ -304,6 +304,8 @@ def delete_user(
     db.commit()
     db.refresh(usuario)
 
+    token_repository.revoke_active_tokens_for_user(db, usuario.id, "REFRESH_TOKEN")
+
     audit_service._registrar_trazabilidad(
         db=db,
         modulo="users",
@@ -377,7 +379,7 @@ def forgot_password(db, correo: str):
         {
             "usuario_id": usuario.id,
             "tipo": "RESET_PASSWORD",
-            "token": token_reset,
+            "token": hash_token(token_reset),
             "fecha_expiracion": fecha_expira,
         },
     )
@@ -413,7 +415,9 @@ def reset_password(
 ):
 
     # 🔍 buscar token activo
-    token_db = token_repository.obtener_token_activo(db, token, "RESET_PASSWORD")
+    token_db = token_repository.obtener_token_activo(
+        db, hash_token(token), "RESET_PASSWORD"
+    )
 
     if not token_db:
         raise HTTPException(status_code=400, detail="Token inválido")
@@ -446,8 +450,11 @@ def reset_password(
         request_id=request_id,
     )
 
-    # 🔥 invalidar token
+    # 🔥 invalidar este y otros enlaces, y cerrar las sesiones abiertas
     token_repository.marcar_usado(db, token_db)
+
+    for token_type in ("RESET_PASSWORD", "REFRESH_TOKEN"):
+        token_repository.revoke_active_tokens_for_user(db, usuario.id, token_type)
 
     # 📩 correo notificación
     template = noti_repository.get_template_by_code(db, "PASSWORD_CHANGED")
@@ -464,11 +471,8 @@ def resend_verification(db, correo: str):
     usuario = repository.obtener_por_correo(db, correo)
 
     # 🔒 respuesta genérica
-    if not usuario:
+    if not usuario or usuario.is_verified:
         return {"message": "If the email exists, a new link will be sent"}
-
-    if usuario.is_verified:
-        return {"message": "Email is already verified"}
 
     nuevo_token = secrets.token_urlsafe(64)
 
@@ -480,7 +484,7 @@ def resend_verification(db, correo: str):
         {
             "usuario_id": usuario.id,
             "tipo": "VERIFY_EMAIL",
-            "token": nuevo_token,
+            "token": hash_token(nuevo_token),
             "fecha_expiracion": fecha_expira,
         },
     )

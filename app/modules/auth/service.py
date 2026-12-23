@@ -10,7 +10,7 @@ import requests
 from app.modules.organization_users import repository as org_user_repository
 from app.modules.organizations.config import service as config_service
 from app.core.settings import settings
-from app.core.utils import now_colombia
+from app.core.utils import hash_token, now_colombia
 from app.modules.auditoria import service as audit_service
 from app.modules.notificaciones import repository as noti_repository
 from app.modules.notificaciones.email_service import email_service
@@ -67,10 +67,6 @@ DUMMY_PASSWORD_HASH = (
 # ==============================
 # 🔐 TOKENS DB
 # ==============================
-
-def hash_token(token: str) -> str:
-    return hashlib.sha256(token.encode("utf-8")).hexdigest()
-
 
 def _create_persistent_token(db, user_id: int, token_type: str):
     raw_token = secrets.token_urlsafe(48)
@@ -470,7 +466,7 @@ def _fetch_oauth_profile(oauth_provider: dict, access_token: str) -> dict:
         )
 
     profile = response.json()
-    email = profile.get("email") or profile.get("preferred_username")
+    email = profile.get("email")
 
     if not email:
         raise HTTPException(
@@ -479,6 +475,26 @@ def _fetch_oauth_profile(oauth_provider: dict, access_token: str) -> dict:
         )
 
     return profile
+
+
+def _ensure_trusted_email(provider: str, profile: dict):
+    """Solo se vincula o crea una cuenta si el proveedor respalda el correo."""
+    if str(profile.get("email_verified", "")).lower() == "true":
+        return
+
+    # En un tenant propio, los correos los administra la organizacion.
+    shared_tenants = {"common", "organizations", "consumers"}
+
+    if (
+        provider == "microsoft"
+        and settings.MICROSOFT_TENANT_ID.lower() not in shared_tenants
+    ):
+        return
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="OAuth provider has not verified this email",
+    )
 
 
 def _split_oauth_name(profile: dict):
@@ -498,21 +514,31 @@ def _split_oauth_name(profile: dict):
 
 
 def _get_or_create_oauth_user(db, provider: str, profile: dict):
-    email = profile.get("email") or profile.get("preferred_username")
+    _ensure_trusted_email(provider, profile)
+    email = profile["email"]
     user = user_repository.obtener_por_correo(db, email)
 
     if user:
-        if user.status_id == 2:
+        if user.status_id != 1:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Account is inactive",
             )
 
         if not user.is_verified:
+            # Quien registro la cuenta sin verificarla no demostro ser el dueno
+            # del correo: su password y sus sesiones dejan de servir.
+            token_repository.revoke_active_tokens_for_user(
+                db, user.id, REFRESH_TOKEN_TYPE
+            )
             user = user_repository.actualizar(
                 db,
                 user,
-                {"is_verified": True, "date_verified": now_colombia()},
+                {
+                    "is_verified": True,
+                    "date_verified": now_colombia(),
+                    "password_hash": hash_password(secrets.token_urlsafe(32)),
+                },
             )
 
         return user
@@ -646,106 +672,6 @@ def authenticate_user(
         provider="password",
     )
 
-    # ==============================
-    # 🔥 CONFIG MULTI-TENANT
-    # ==============================
-
-    # ==============================
-    # 🔥 CONFIG MULTI-ORG / INDIVIDUAL
-    # ==============================
-
-    membership = org_user_repository.get_primary_membership_by_user(
-        db,
-        user.id
-    )
-
-    if membership:
-        organization_id = membership.organization_id
-
-        config = config_service.get_or_create_config(
-            db,
-            organization_id
-        )
-    else:
-        # 🔥 usuario individual
-        organization_id = None
-
-        class DefaultConfig:
-            session_mode = "MULTI"
-            max_sessions = 3
-
-        config = DefaultConfig()
-
-    if config.session_mode == "SINGLE":
-        token_repository.revoke_active_tokens_for_user(
-            db,
-            user.id,
-            REFRESH_TOKEN_TYPE
-        )
-
-    elif config.session_mode == "LIMITED":
-        active_tokens = token_repository.get_active_tokens_by_user(
-            db,
-            user.id,
-            REFRESH_TOKEN_TYPE
-        )
-
-        if len(active_tokens) >= config.max_sessions:
-            oldest = sorted(
-                active_tokens,
-                key=lambda x: x.id
-            )[0]
-
-            token_repository.marcar_usado(db, oldest)
-
-    # ==============================
-    # 🔐 TOKENS
-    # ==============================
-
-    access_token, expires_at = create_jwt_access_token(
-        user.id,
-        organization_id
-    )
-
-    refresh_token, refresh_exp = create_refresh_token(db, user.id)
-
-    # ==============================
-    # 🧾 AUDITORÍA
-    # ==============================
-
-    audit_service._registrar_trazabilidad(
-        db=db,
-        modulo="auth",
-        tabla="auth_jwt",
-        accion="LOGIN_SUCCESS",
-        usuario=user.id,
-        datos_anteriores=None,
-        datos_nuevos={
-            "token_type": "JWT",
-            "expires_at": expires_at.isoformat(),
-            "organization_id": organization_id,
-        },
-        detalle=f"User {user.correo} logged in",
-        usuario_id=user.id,
-        ip_address=ip_address,
-        request_id=request_id,
-    )
-
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer",
-        "expires_at": expires_at,
-        "user": {
-            "id": user.id,
-            "email": user.correo,
-            "first_name": user.nombre,
-            "last_name": user.apellido,
-            "is_verified": user.is_verified,
-            "status_id": user.status_id,
-        },
-    }
-
 
 # ==============================
 # 🔁 REFRESH
@@ -775,8 +701,18 @@ def refresh_access_token(
 
     token_repository.marcar_usado(db, token_db)
 
-    # 🔥 IMPORTANTE: aquí no tenemos org → se puede mejorar luego
-    new_access_token, expires_at = create_jwt_access_token(user_id, 0)
+    user = user_repository.obtener_por_id(db, user_id)
+
+    if not user or user.status_id != 1 or not user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token"
+        )
+
+    membership = org_user_repository.get_primary_membership_by_user(db, user_id)
+    organization_id = membership.organization_id if membership else None
+
+    new_access_token, expires_at = create_jwt_access_token(user_id, organization_id)
 
     new_refresh_token, refresh_exp = create_refresh_token(db, user_id)
 
